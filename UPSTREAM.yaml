@@ -2,4 +2,12 @@
 # Each entry records the upstream repo, the commit the vendored copy matches,
 # the subdirectory in upstream, the license, and files that differ (empty = exact match).
 
-sources: {}
+sources:
+  SharpBlock:
+    author: Ceri Coburn (@_EthicalChaos_, CCob)
+    commit: c7f6fcb9ca9ffa80fe8862b165196098d9afbe20
+    differs: []
+    excluded: []
+    license: none
+    path: ''
+    repo: https://github.com/CCob/SharpBlock

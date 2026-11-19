@@ -20,4 +20,7 @@ Every vendored source under `pack/module_source/csharp/<tool>/` is pinned to an 
 [`UPSTREAM.yaml`](UPSTREAM.yaml). CI rebuilds each module from that pinned source.
 
 <!-- sources:start -->
+| Source | Upstream | Commit | License |
+|---|---|---|---|
+| `pack/module_source/csharp/SharpBlock` | [CCob/SharpBlock](https://github.com/CCob/SharpBlock) | [`c7f6fcb`](https://github.com/CCob/SharpBlock/tree/c7f6fcb9ca9ffa80fe8862b165196098d9afbe20) | none |
 <!-- sources:end -->

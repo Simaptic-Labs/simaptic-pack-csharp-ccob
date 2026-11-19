@@ -1,0 +1,20 @@
+SharpBlock
+==========
+
+Upstream: https://github.com/CCob/SharpBlock
+Commit:   c7f6fcb9ca9ffa80fe8862b165196098d9afbe20
+Author:   Ceri Coburn (@_EthicalChaos_, CCob)
+
+Upstream SharpBlock ships no LICENSE file. This vendored copy is
+redistributed with attribution to its author. Any downstream use must
+respect the author's rights; the project owner should confirm a
+redistribution license directly with CCob before this pack is released.
+
+This directory also contains a snapshot of SharpSploit under
+SharpSploit/, as distributed inside the SharpBlock repository at the
+commit above. SharpSploit upstream is https://github.com/cobbr/SharpSploit
+and is released under the BSD-3-Clause license per its own project
+metadata (SharpSploit.csproj: PackageLicenseUrl =
+https://opensource.org/licenses/BSD-3-Clause). The in-tree SharpSploit
+copy has no standalone LICENSE file; the upstream BSD-3-Clause license
+applies.
