@@ -1,0 +1,154 @@
+name: SharpBlock
+authors:
+  - name: Anthony Rose
+    handle: Cx01N
+    link: https://twitter.com/Cx01N_
+description: |
+  C# module that uses SharpBlock to block DLL entry-point execution in a
+  freshly spawned child process. By default it patches AMSI, ETW, command-line
+  spoofing, hollow-detect bypass, and VM-hook bypass; each can be individually
+  disabled via command-line flags (--disable-bypass-amsi, --disable-bypass-etw,
+  --disable-bypass-cmdline, --disable-header-patch, --disable-bypass-vmhook).
+  Useful for executing payloads
+  inside a process that EDR vendors would otherwise instrument via loaded DLLs.
+software: ''
+tactics: [TA0005]
+techniques: [T1562.001]
+background: true
+output_extension: ''
+needs_admin: false
+opsec_safe: false
+language: csharp
+min_language_version: ''
+options:
+  - name: Command
+    description: SharpBlock command-line arguments (passed verbatim to SharpBlock's entry point).
+    required: true
+    value: '--help'
+    strict: false
+    suggested_values:
+      - '--help'
+      - '-e c:\windows\system32\cmd.exe'
+      - '-e c:\windows\system32\cmd.exe --disable-bypass-cmdline'
+      - '-e c:\windows\system32\cmd.exe --disable-bypass-vmhook'
+csharp:
+  UnsafeCompile: false
+  CompatibleDotNetVersions:
+    - Net40
+  Code: |
+    using System;
+    using System.IO;
+    using System.Reflection;
+    using System.Text;
+
+    public static class Program
+    {
+        // SharpBlock/Program.cs:17 uses SharpSploit.Execution.Injection — without this
+        // anchor, Empire-Compiler's tree-shaker prunes the Injection namespace (CS0234).
+        private static readonly Type[] _anchors = new Type[]
+        {
+            typeof(SharpSploit.Execution.Injection.Injector),
+        };
+
+        public static Stream OutputStream { get; set; }
+
+        public static void Main(string[] args)
+        {
+            GC.KeepAlive(_anchors);
+            using (StringWriter stringWriter = new StringWriter())
+            {
+                TextWriter originalOutput = Console.Out;
+                TextWriter originalError = Console.Error;
+
+                StreamWriter outputStreamWriter = null;
+                if (OutputStream != null)
+                {
+                    outputStreamWriter = new StreamWriter(OutputStream);
+                    outputStreamWriter.AutoFlush = true;
+                }
+
+                try
+                {
+                    MultiTextWriter multiWriter = new MultiTextWriter(stringWriter, outputStreamWriter);
+                    Console.SetOut(multiWriter);
+                    Console.SetError(multiWriter);
+
+                    string allArgs = string.Join(" ", args);
+                    string[] splitArgs = allArgs.Split(' ');
+
+                    MethodInfo mainMethod = typeof(SharpBlock.Program).GetMethod(
+                        "Main",
+                        BindingFlags.NonPublic | BindingFlags.Static);
+                    if (mainMethod == null)
+                        throw new MissingMethodException("SharpBlock.Program", "Main(string[])");
+                    mainMethod.Invoke(null, new object[] { splitArgs });
+                }
+                catch (Exception ex)
+                {
+                    Exception actual = (ex is TargetInvocationException && ex.InnerException != null) ? ex.InnerException : ex;
+                    Console.Error.WriteLine($"Error: {actual.GetType().FullName}: {actual.Message}");
+                }
+                finally
+                {
+                    Console.SetOut(originalOutput);
+                    Console.SetError(originalError);
+
+                    Console.WriteLine(stringWriter.ToString());
+
+                    if (outputStreamWriter != null)
+                    {
+                        try { outputStreamWriter.Close(); } catch (IOException) { } catch (ObjectDisposedException) { }
+                    }
+                }
+            }
+        }
+
+        private class MultiTextWriter : TextWriter
+        {
+            private readonly TextWriter _writer1;
+            private readonly TextWriter _writer2;
+
+            public MultiTextWriter(TextWriter writer1, TextWriter writer2)
+            {
+                _writer1 = writer1;
+                _writer2 = writer2;
+            }
+
+            public override Encoding Encoding
+            {
+                get { return _writer1?.Encoding ?? Encoding.UTF8; }
+            }
+
+            public override void Write(char value)
+            {
+                _writer1?.Write(value);
+                _writer2?.Write(value);
+            }
+
+            public override void Write(string value)
+            {
+                _writer1?.Write(value);
+                _writer2?.Write(value);
+            }
+
+            public override void Flush()
+            {
+                _writer1?.Flush();
+                _writer2?.Flush();
+            }
+        }
+    }
+  ReferenceSourceLibraries:
+    - Name: SharpBlock
+      Description: >-
+        CCob's SharpBlock blocks EDR DLL entry-point execution for a target
+        process; this library tree also bundles CCob's in-tree copy of cobbr/SharpSploit
+        used by SharpBlock for dynamic-invoke and manual-map primitives.
+      Location: SharpBlock\
+      Language: CSharp
+      CompatibleDotNetVersions:
+        - Net40
+      ReferenceAssemblies: []
+      EmbeddedResources: []
+  ReferenceAssemblies: []
+  EmbeddedResources: []
