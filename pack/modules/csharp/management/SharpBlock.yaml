@@ -97,7 +97,6 @@ csharp:
 
                     if (outputStreamWriter != null)
                     {
-                        try { outputStreamWriter.Flush(); } catch (IOException) { } catch (ObjectDisposedException) { }
                         try { outputStreamWriter.Close(); } catch (IOException) { } catch (ObjectDisposedException) { }
                     }
                 }
