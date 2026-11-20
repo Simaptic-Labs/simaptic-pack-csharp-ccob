@@ -4,11 +4,11 @@ authors:
     handle: Cx01N
     link: https://twitter.com/Cx01N_
 description: |
-  C# module that uses SharpBlock to prevent EDR DLL entry points from running
-  in a freshly spawned child process. It launches a target binary, patches the
-  resolved entry points of injected DLLs with a RET before they execute, and
-  can optionally hook AMSI and ETW providers as well. Useful for executing
-  payloads inside a process that EDR vendors would otherwise instrument.
+  C# module that uses SharpBlock to block DLL entry-point execution in a
+  freshly spawned child process. By default it patches AMSI, ETW, command-line
+  spoofing, hollow-detect bypass, and VM-hook bypass; each can be individually
+  disabled with its --disable-bypass-* flag. Useful for executing payloads
+  inside a process that EDR vendors would otherwise instrument via loaded DLLs.
 software: ''
 tactics: [TA0005]
 techniques: [T1562.001]
@@ -38,41 +38,21 @@ csharp:
     using System.IO;
     using System.Reflection;
     using System.Text;
-    using SharpBlock;
-    using SharpSploit.Execution;
-    using SharpSploit.Execution.Injection;
-    using SharpSploit.Execution.ManualMap;
-    using SharpSploit.Execution.DynamicInvoke;
-    using SharpSploit.Execution.PlatformInvoke;
-    using SharpSploit.Generic;
-    using SharpSploit.LateralMovement;
 
     public static class Program
     {
-        // Anchors to keep Empire-Compiler's tree-shaking optimizer from pruning the
-        // SharpBlock library trees we invoke through reflection.
+        // SharpBlock/Program.cs:17 uses SharpSploit.Execution.Injection — without this
+        // anchor, Empire-Compiler's tree-shaker prunes the Injection namespace (CS0234).
         private static readonly Type[] _anchors = new Type[]
         {
-            typeof(SharpBlock.Program),
-            typeof(SharpSploit.Execution.Injection.PayloadType),
-            typeof(SharpSploit.Execution.Injection.AllocationTechnique),
-            typeof(SharpSploit.Execution.Injection.ExecutionTechnique),
             typeof(SharpSploit.Execution.Injection.Injector),
-            typeof(SharpSploit.Execution.ManualMap.Map),
-            typeof(SharpSploit.Execution.ManualMap.Overload),
-            typeof(SharpSploit.Execution.DynamicInvoke.Native),
-            typeof(SharpSploit.Execution.DynamicInvoke.Win32),
-            typeof(SharpSploit.Execution.PlatformInvoke.Native),
-            typeof(SharpSploit.Execution.PlatformInvoke.Win32),
-            typeof(SharpSploit.Execution.ShellCode),
-            typeof(SharpSploit.Execution.Assembly),
-            typeof(SharpSploit.Generic.SharpSploitResultList<SharpSploit.Generic.SharpSploitResult>),
         };
 
         public static Stream OutputStream { get; set; }
 
         public static void Main(string[] args)
         {
+            GC.KeepAlive(_anchors);
             using (StringWriter stringWriter = new StringWriter())
             {
                 TextWriter originalOutput = Console.Out;
@@ -97,14 +77,16 @@ csharp:
                     MethodInfo mainMethod = typeof(SharpBlock.Program).GetMethod(
                         "Main",
                         BindingFlags.NonPublic | BindingFlags.Static);
+                    if (mainMethod == null)
+                        throw new MissingMethodException("SharpBlock.Program", "Main(string[])");
                     mainMethod.Invoke(null, new object[] { splitArgs });
                 }
                 catch (Exception ex)
                 {
-                    stringWriter.WriteLine($"Error: {ex.Message}");
+                    Console.Error.WriteLine($"Error: {ex.Message}");
                     if (ex.InnerException != null)
                     {
-                        stringWriter.WriteLine($"Inner Exception: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
+                        Console.Error.WriteLine($"Inner Exception: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
                     }
                 }
                 finally
@@ -112,12 +94,13 @@ csharp:
                     Console.SetOut(originalOutput);
                     Console.SetError(originalError);
 
+                    Console.WriteLine(stringWriter.ToString());
+
                     if (outputStreamWriter != null)
                     {
-                        outputStreamWriter.Flush();
-                        outputStreamWriter.Close();
+                        try { outputStreamWriter.Flush(); } catch (IOException) { } catch (ObjectDisposedException) { }
+                        try { outputStreamWriter.Close(); } catch (IOException) { } catch (ObjectDisposedException) { }
                     }
-                    Console.WriteLine(stringWriter.ToString());
                 }
             }
         }
