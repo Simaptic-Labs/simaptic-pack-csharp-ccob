@@ -7,7 +7,9 @@ description: |
   C# module that uses SharpBlock to block DLL entry-point execution in a
   freshly spawned child process. By default it patches AMSI, ETW, command-line
   spoofing, hollow-detect bypass, and VM-hook bypass; each can be individually
-  disabled with its --disable-bypass-* flag. Useful for executing payloads
+  disabled via command-line flags (--disable-bypass-amsi, --disable-bypass-etw,
+  --disable-bypass-cmdline, --disable-header-patch, --disable-bypass-vmhook).
+  Useful for executing payloads
   inside a process that EDR vendors would otherwise instrument via loaded DLLs.
 software: ''
 tactics: [TA0005]
@@ -83,11 +85,8 @@ csharp:
                 }
                 catch (Exception ex)
                 {
-                    Console.Error.WriteLine($"Error: {ex.Message}");
-                    if (ex.InnerException != null)
-                    {
-                        Console.Error.WriteLine($"Inner Exception: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
-                    }
+                    Exception actual = (ex is TargetInvocationException && ex.InnerException != null) ? ex.InnerException : ex;
+                    Console.Error.WriteLine($"Error: {actual.GetType().FullName}: {actual.Message}");
                 }
                 finally
                 {
