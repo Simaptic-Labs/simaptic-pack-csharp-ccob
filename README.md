@@ -1,4 +1,4 @@
-# empire-pack-csharp-ccob
+# simaptic-pack-csharp-ccob
 
 CCob C# modules
 
